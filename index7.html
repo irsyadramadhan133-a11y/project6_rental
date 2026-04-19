@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LaptopRent - Sistem Penyewaan</title>
+    <style>
+        :root { --primary: #2563eb; --admin: #dc2626; --user: #16a34a; --bg: #f8fafc; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; }
+        .hidden { display: none !important; }
+        
+        /* Navigasi */
+        nav { background: #1e293b; color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        .btn-logout { background: #ef4444; color: white; border: none; padding: 5px 15px; border-radius: 4px; cursor: pointer; }
+
+        /* Login Card */
+        #loginPage { max-width: 400px; margin: 100px auto; background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); text-align: center; }
+        .login-btn { width: 100%; padding: 10px; margin: 5px 0; border: none; border-radius: 6px; cursor: pointer; color: white; font-weight: bold; }
+        
+        /* Layout Dashboard */
+        .container { max-width: 1000px; margin: 2rem auto; padding: 0 1rem; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+        @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+        
+        .card { background: white; padding: 1.5rem; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 1rem; }
+        input, select { width: 100%; padding: 8px; margin: 8px 0; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box; }
+        
+        h2 { margin-top: 0; color: #1e293b; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; }
+        .badge-admin { background: #fee2e2; color: #991b1b; padding: 2px 8px; border-radius: 12px; font-size: 12px; }
+        .badge-user { background: #dcfce7; color: #166534; padding: 2px 8px; border-radius: 12px; font-size: 12px; }
+
+        .btn { border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-weight: 500; }
+        .btn-save { background: var(--primary); color: white; width: 100%; }
+        .btn-edit { background: #f59e0b; color: white; font-size: 12px; }
+        .btn-rent { background: var(--user); color: white; }
+    </style>
+</head>
+<body>
+
+<div id="loginPage">
+    <h2>💻 LaptopRent</h2>
+    <p>Pilih Akses Masuk:</p>
+    <button class="login-btn" style="background: var(--admin);" onclick="showDashboard('admin')">Login sebagai Admin</button>
+    <button class="login-btn" style="background: var(--user);" onclick="showDashboard('user')">Login sebagai User</button>
+</div>
+
+<div id="dashboard" class="hidden">
+    <nav>
+        <div id="navTitle">Dashboard</div>
+        <button class="btn-logout" onclick="logout()">Logout</button>
+    </nav>
+
+    <div class="container">
+        <div id="adminView" class="hidden">
+            <div class="grid">
+                <div class="card">
+                    <h3>Tambah / Edit Laptop</h3>
+                    <input type="text" id="namaLaptop" placeholder="Contoh: Asus ROG Zephyrus">
+                    <input type="number" id="hargaLaptop" placeholder="Harga Sewa (Rp) / Hari">
+                    <input type="hidden" id="editIndex">
+                    <button class="btn btn-save" id="btnSimpan" onclick="handleSimpan()">Simpan Data</button>
+                </div>
+                <div class="card">
+                    <h3>Daftar Inventaris <span class="badge-admin">Admin Mode</span></h3>
+                    <div id="listAdmin"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="userView" class="hidden">
+            <div class="card">
+                <h3>Katalog Laptop Tersedia <span class="badge-user">User Mode</span></h3>
+                <div id="listUser"></div>
+            </div>
+
+            <div id="pembayaranArea" class="card hidden" style="border-left: 5px solid var(--user);">
+                <h3>💳 Form Pembayaran</h3>
+                <p id="detailSewa" style="font-weight: bold;"></p>
+                <input type="text" placeholder="Nama Lengkap Penyewa">
+                <select id="metodeBayar">
+                    <option value="qris">QRIS / Dana / OVO</option>
+                    <option value="transfer">Transfer Bank Mandiri/BCA</option>
+                </select>
+                <button class="btn btn-rent" style="width:100%" onclick="konfirmasiBayar()">Konfirmasi & Bayar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Database Sederhana (Array)
+    let inventaris = [
+        { nama: "MacBook Pro M2", harga: 450000 },
+        { nama: "ThinkPad X1 Carbon", harga: 300000 }
+    ];
+
+    // Fungsi Login
+    function showDashboard(role) {
+        document.getElementById('loginPage').classList.add('hidden');
+        document.getElementById('dashboard').classList.remove('hidden');
+        
+        if(role === 'admin') {
+            document.getElementById('adminView').classList.remove('hidden');
+            document.getElementById('userView').classList.add('hidden');
+            document.getElementById('navTitle').innerHTML = "🛠️ Admin Panel - LaptopRent";
+        } else {
+            document.getElementById('userView').classList.remove('hidden');
+            document.getElementById('adminView').classList.add('hidden');
+            document.getElementById('navTitle').innerHTML = "🛒 User Market - LaptopRent";
+        }
+        renderAll();
+    }
+
+    // Fungsi Logout
+    function logout() {
+        if(confirm("Yakin ingin keluar?")) {
+            document.getElementById('dashboard').classList.add('hidden');
+            document.getElementById('loginPage').classList.remove('hidden');
+            document.getElementById('pembayaranArea').classList.add('hidden');
+        }
+    }
+
+    // Fungsi Render Data
+    function renderAll() {
+        const adminList = document.getElementById('listAdmin');
+        const userList = document.getElementById('listUser');
+        adminList.innerHTML = '';
+        userList.innerHTML = '';
+
+        inventaris.forEach((item, index) => {
+            // Render Admin
+            adminList.innerHTML += `
+                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #eee; padding:10px 0;">
+                    <span>${item.nama} <br><small>Rp ${item.harga.toLocaleString()}</small></span>
+                    <button class="btn btn-edit" onclick="startEdit(${index})">Edit</button>
+                </div>`;
+            
+            // Render User
+            userList.innerHTML += `
+                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #eee; padding:15px 0;">
+                    <span><strong>${item.nama}</strong><br>Rp ${item.harga.toLocaleString()} / hari</span>
+                    <button class="btn btn-rent" onclick="pilihLaptop(${index})">Sewa</button>
+                </div>`;
+        });
+    }
+
+    // LOGIKA ADMIN: Tambah & Edit
+    function handleSimpan() {
+        const nama = document.getElementById('namaLaptop').value;
+        const harga = document.getElementById('hargaLaptop').value;
+        const index = document.getElementById('editIndex').value;
+
+        if(!nama || !harga) return alert("Data harus diisi lengkap!");
+
+        if(index === "") {
+            inventaris.push({ nama: nama, harga: parseInt(harga) });
+        } else {
+            inventaris[index] = { nama: nama, harga: parseInt(harga) };
+            document.getElementById('editIndex').value = "";
+            document.getElementById('btnSimpan').innerText = "Simpan Data";
+        }
+
+        document.getElementById('namaLaptop').value = '';
+        document.getElementById('hargaLaptop').value = '';
+        renderAll();
+    }
+
+    function startEdit(i) {
+        document.getElementById('namaLaptop').value = inventaris[i].nama;
+        document.getElementById('hargaLaptop').value = inventaris[i].harga;
+        document.getElementById('editIndex').value = i;
+        document.getElementById('btnSimpan').innerText = "Update Data Laptop";
+    }
+
+    // LOGIKA USER: Sewa & Bayar
+    function pilihLaptop(i) {
+        document.getElementById('pembayaranArea').classList.remove('hidden');
+        document.getElementById('detailSewa').innerText = `Laptop: ${inventaris[i].nama} | Total: Rp ${inventaris[i].harga.toLocaleString()}`;
+        window.scrollTo(0, document.body.scrollHeight);<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LaptopRent Pro - Dashboard Sistem</title>
+    <style>
+        :root { --admin-color: #4f46e5; --user-color: #0891b2; --danger: #e11d48; --success: #10b981; }
+        body { font-family: 'Inter', sans-serif; background: #f1f5f9; margin: 0; color: #1e293b; }
+        .hidden { display: none !important; }
+        
+        /* Login Page */
+        #loginPage { height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #4f46e5 0%, #0891b2 100%); }
+        .login-card { background: white; padding: 2.5rem; border-radius: 1.5rem; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); text-align: center; width: 350px; }
+        .login-btn { width: 100%; padding: 12px; margin: 8px 0; border: none; border-radius: 0.75rem; color: white; font-weight: 600; cursor: pointer; transition: 0.3s; }
+        
+        /* Navbar */
+        nav { padding: 1rem 5%; background: white; box-shadow: 0 2px 4px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; }
+        
+        /* Dashboard Content */
+        .container { max-width: 1200px; margin: 2rem auto; padding: 0 1rem; }
+        .grid-layout { display: grid; grid-template-columns: 350px 1fr; gap: 1.5rem; }
+        @media (max-width: 900px) { .grid-layout { grid-template-columns: 1fr; } }
+
+        /* Admin UI */
+        .card { background: white; padding: 1.5rem; border-radius: 1rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); margin-bottom: 1.5rem; }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+        .stat-box { padding: 1rem; border-radius: 0.75rem; color: white; text-align: center; }
+        
+        /* User UI */
+        .laptop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; }
+        .laptop-card { background: white; border-radius: 1rem; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border: 1px solid #e2e8f0; }
+        .laptop-info { padding: 1.5rem; }
+        .action-area { display: flex; gap: 8px; border-top: 1px solid #f1f5f9; padding: 1rem; background: #f8fafc; }
+        
+        /* Buttons & Inputs */
+        input, select { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #cbd5e1; border-radius: 0.5rem; box-sizing: border-box; }
+        .btn { padding: 8px 16px; border-radius: 0.5rem; border: none; cursor: pointer; font-weight: 600; font-size: 13px; }
+        .btn-primary { background: var(--admin-color); color: white; }
+        .btn-user { background: var(--user-color); color: white; }
+        .btn-outline { border: 1.5px solid #cbd5e1; background: white; }
+    </style>
+</head>
+<body>
+
+<div id="loginPage">
+    <div class="login-card">
+        <h1 style="margin-bottom: 0.5rem;">LaptopRent</h1>
+        <p style="color: #64748b; margin-bottom: 2rem;">Sistem Persewaan Laptop v2.0</p>
+        <button class="login-btn" style="background: var(--admin-color);" onclick="login('admin')">Masuk Sebagai Admin</button>
+        <button class="login-btn" style="background: var(--user-color);" onclick="login('user')">Masuk Sebagai User</button>
+    </div>
+</div>
+
+<nav id="navbar" class="hidden">
+    <strong id="roleTag">DASHBOARD</strong>
+    <button class="btn" style="background: #f1f5f9;" onclick="logout()">Keluar 🚪</button>
+</nav>
+
+<div id="adminPanel" class="container hidden">
+    <div class="stats-grid">
+        <div class="stat-box" style="background: #4f46e5;">Total Unit: <b id="statTotal">0</b></div>
+        <div class="stat-box" style="background: #10b981;">Tersedia: <b id="statReady">0</b></div>
+        <div class="stat-box" style="background: #f59e0b;">Disewa: <b id="statRent">0</b></div>
+    </div>
+
+    <div class="grid-layout">
+        <div class="card">
+            <h3 id="formTitle">Tambah Unit Baru</h3>
+            <input type="text" id="namaLaptop" placeholder="Nama/Seri Laptop">
+            <input type="number" id="hargaLaptop" placeholder="Harga Sewa/Hari">
+            <select id="statusLaptop">
+                <option value="Tersedia">Tersedia</option>
+                <option value="Disewa">Sedang Disewa</option>
+            </select>
+            <input type="hidden" id="editIdx">
+            <button class="btn btn-primary" style="width: 100%;" onclick="simpanData()">Simpan Perubahan</button>
+        </div>
+        
+        <div class="card">
+            <h3>Daftar Inventaris & Monitor</h3>
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="text-align: left; background: #f8fafc;">
+                        <th style="padding: 10px;">Laptop</th>
+                        <th>Harga</th>
+                        <th>Status</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="tabelAdmin"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="userPanel" class="container hidden">
+    <h2 style="margin-bottom: 2rem;">Katalog Laptop Tersedia</h2>
+    <div class="laptop-grid" id="katalogUser"></div>
+</div>
+
+<script>
+    // Data dummy laptop
+    let listLaptop = [
+        { nama: "Asus ROG Strix G15", harga: 450000, status: "Tersedia" },
+        { nama: "MacBook Air M1", harga: 350000, status: "Disewa" },
+        { nama: "Lenovo ThinkPad L13", harga: 250000, status: "Tersedia" }
+    ];
+
+    function login(role) {
+        document.getElementById('loginPage').classList.add('hidden');
+        document.getElementById('navbar').classList.remove('hidden');
+        
+        if(role === 'admin') {
+            document.getElementById('adminPanel').classList.remove('hidden');
+            document.getElementById('userPanel').classList.add('hidden');
+            document.getElementById('roleTag').innerText = "🛠️ ADMIN DASHBOARD";
+        } else {
+            document.getElementById('userPanel').classList.remove('hidden');
+            document.getElementById('adminPanel').classList.add('hidden');
+            document.getElementById('roleTag').innerText = "👤 USER PANEL";
+        }
+        updateUI();
+    }
+
+    function logout() {
+        if(confirm("Keluar dari sistem?")) location.reload();
+    }
+
+    function updateUI() {
+        const tabel = document.getElementById('tabelAdmin');
+        const katalog = document.getElementById('katalogUser');
+        tabel.innerHTML = '';
+        katalog.innerHTML = '';
+
+        let total = 0, ready = 0, rent = 0;
+
+        listLaptop.forEach((item, index) => {
+            total++;
+            item.status === 'Tersedia' ? ready++ : rent++;
+
+            // Update Tabel Admin
+            tabel.innerHTML += `
+                <tr style="border-bottom: 1px solid #f1f5f9;">
+                    <td style="padding: 12px;">${item.nama}</td>
+                    <td>Rp${item.harga.toLocaleString()}</td>
+                    <td><span style="color:${item.status === 'Tersedia' ? '#10b981' : '#f59e0b'}">● ${item.status}</span></td>
+                    <td><button class="btn btn-outline" onclick="loadEdit(${index})">Edit</button></td>
+                </tr>`;
+
+            // Update Katalog User (Hanya yang tersedia)
+            if(item.status === 'Tersedia') {
+                katalog.innerHTML += `
+                    <div class="laptop-card">
+                        <div class="laptop-info">
+                            <h3 style="margin:0">${item.nama}</h3>
+                            <p style="color:var(--user-color); font-weight:bold;">Rp${item.harga.toLocaleString()} / Hari</p>
+                        </div>
+                        <div class="action-area">
+                            <select id="pay-${index}" style="margin:0; flex:1">
+                                <option>QRIS / Dana</option>
+                                <option>Transfer BCA</option>
+                            </select>
+                            <button class="btn btn-user" onclick="sewa(${index})">Sewa Sekarang</button>
+                        </div>
+                    </div>`;
+            }
+        });
+
+        // Update Statistik Admin
+        document.getElementById('statTotal').innerText = total;
+        document.getElementById('statReady').innerText = ready;
+        document.getElementById('statRent').innerText = rent;
+    }
+
+    // Fungsi Admin
+    function simpanData() {
+        const n = document.getElementById('namaLaptop').value;
+        const h = document.getElementById('hargaLaptop').value;
+        const s = document.getElementById('statusLaptop').value;
+        const idx = document.getElementById('editIdx').value;
+
+        if(!n || !h) return alert("Isi data dulu!");
+
+        if(idx === "") {
+            listLaptop.push({ nama: n, harga: parseInt(h), status: s });
+        } else {
+            listLaptop[idx] = { nama: n, harga: parseInt(h), status: s };
+            document.getElementById('editIdx').value = "";
+            document.getElementById('formTitle').innerText = "Tambah Unit Baru";
+        }
+        
+        clearInput();
+        updateUI();
+    }
+
+    function loadEdit(i) {
+        document.getElementById('namaLaptop').value = listLaptop[i].nama;
+        document.getElementById('hargaLaptop').value = listLaptop[i].harga;
+        document.getElementById('statusLaptop').value = listLaptop[i].status;
+        document.getElementById('editIdx').value = i;
+        document.getElementById('formTitle').innerText = "Edit Unit: " + listLaptop[i].nama;
+    }
+
+    function clearInput() {
+        document.getElementById('namaLaptop').value = "";
+        document.getElementById('hargaLaptop').value = "";
+    }
+
+    // Fungsi User
+    function sewa(i) {
+        const metode = document.getElementById('pay-'+i).value;
+        alert(`Berhasil memesan ${listLaptop[i].nama} menggunakan ${metode}.\nAdmin akan segera memproses.`);
+    }
+</script>
+
+</body>
+</html>
+    }
+
+    function konfirmasiBayar() {
+        alert("✅ Pembayaran Berhasil! Silakan hubungi admin untuk pengambilan unit.");
+        document.getElementById('pembayaranArea').classList.add('hidden');
+    }
+</script>
+
+</body>
+</html>
